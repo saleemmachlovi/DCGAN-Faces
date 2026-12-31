@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Real or fake?</title>
+<style>
+  :root { --ink: #191919; --soft: #666; --line: #e3e3e3; --blue: #1b64be; --green: #1a7f37; --red: #c62828; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4f4f5; color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 40px 20px 60px; }
+  h1 { font-size: 36px; line-height: 1.15; margin: 0 0 6px; }
+  h2 { font-size: 21px; margin: 0 0 4px; }
+  p { margin: 0; }
+  .soft { color: var(--soft); }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 24px; margin-top: 20px; }
+  button { font: inherit; font-weight: 600; min-height: 46px; padding: 0 20px; border-radius: 10px; cursor: pointer;
+           border: 1px solid var(--blue); background: #fff; color: var(--blue); }
+  button.main { background: var(--blue); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible { outline: 3px solid #9cc3f5; outline-offset: 2px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+  .note { background: #fff4dd; border-radius: 10px; padding: 12px 16px; margin-top: 18px; }
+
+  .one { display: grid; grid-template-columns: 300px 1fr; gap: 32px; align-items: center; }
+  .one img { width: 300px; height: 300px; border-radius: 12px; background: #eee; display: block; }
+  .number { font-size: 64px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .scale { position: relative; height: 10px; border-radius: 5px; background: #dcdcdf; margin: 30px 0 8px; }
+  .dot { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%;
+         background: var(--ink); border: 3px solid #fff; box-shadow: 0 0 0 1px var(--ink); transition: left .25s; }
+  .cut { position: absolute; top: -8px; bottom: -8px; width: 2px; background: var(--ink); }
+  .cut span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 13px; white-space: nowrap; color: var(--soft); }
+  .ends { display: flex; justify-content: space-between; font-size: 14px; color: var(--soft); }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin: 18px 0 0; }
+  dt { color: var(--soft); } dd { margin: 0; font-weight: 600; }
+  .good { color: var(--green); } .bad { color: var(--red); }
+
+  .head { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; align-items: center; }
+  .totals { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 20px 0; }
+  .totals b { display: block; font-size: 28px; line-height: 1.2; }
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+  .card { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 14px; }
+  .card img { width: 100%; aspect-ratio: 1; display: block; background: #eee; }
+  .card div { padding: 8px 10px 10px; line-height: 1.45; }
+  .card strong { display: block; font-size: 15px; }
+
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; }
+  th, td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); }
+  th { font-size: 14px; color: var(--soft); font-weight: 600; }
+  td:last-child { font-weight: 700; }
+  [hidden] { display: none !important; }
+  @media (max-width: 720px) {
+    .one { grid-template-columns: 1fr; gap: 20px; }
+    .one img { width: 100%; height: auto; aspect-ratio: 1; }
+    .grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Real or fake?</h1>
+  <p class="soft">The generator makes a face. The discriminator looks at it and says if it is real or fake.</p>
+  <p class="note" id="problem" role="alert" hidden></p>
+
+  <section>
+    <div class="one">
+      <img id="picture" alt="The face that the discriminator is looking at">
+      <div aria-live="polite">
+        <p class="soft">Discriminator score</p>
+        <p class="number" id="score">–</p>
+        <div class="scale"><div class="cut" id="cut"><span id="cutText"></span></div><div class="dot" id="dot" style="left:0"></div></div>
+        <div class="ends"><span>0 = fake</span><span>1 = real</span></div>
+        <dl>
+          <dt>Discriminator says</dt><dd id="says">–</dd>
+          <dt>The truth</dt><dd id="truth">–</dd>
+          <dt>Result</dt><dd id="result">–</dd>
+        </dl>
+      </div>
+    </div>
+    <div class="buttons">
+      <button class="main" id="generate">Generate a face</button>
+      <button id="real">Show a real photo</button>
+    </div>
+    <p class="note" id="noPhotos" hidden>The real photos are not in this copy, because the dataset’s rules do not allow sharing them. README.md explains how to get them.</p>
+  </section>
+
+  <section>
+    <div class="head">
+      <div><h2>Test with 20 pictures</h2><p class="soft" id="testText">10 real photos and 10 generated faces, in mixed order.</p></div>
+      <button id="test">Start a new test</button>
+    </div>
+    <div class="totals" id="totals" aria-live="polite"></div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section id="big" hidden>
+    <h2>The big test</h2>
+    <p class="soft">The same test with many more pictures, done one time and saved.</p>
+    <table><thead><tr><th>Pictures</th><th>Right answer</th><th>Discriminator was correct</th></tr></thead><tbody id="bigRows"></tbody></table>
+    <p id="bigText"></p>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+// Cut to two digits, never round up: 0.449 must not look like 0.45
+const short = score => (Math.floor(score * 100 + 1e-6) / 100).toFixed(2);
+const word = answer => answer === "real" ? "Real" : "Fake";
+
+async function get(address) {
+  const reply = await fetch(address);
+  if (!reply.ok) throw new Error(reply.status);
+  return reply.json();
+}
+
+// Run one job, and switch its buttons off until it is ready
+async function run(buttons, job) {
+  const wasOff = buttons.map(b => b.disabled);
+  buttons.forEach(b => b.disabled = true);
+  try {
+    await job();
+    $("problem").hidden = true;
+  } catch (error) {
+    $("problem").textContent = "The program is not answering. Start app.py again, then use the new page that opens.";
+    $("problem").hidden = false;
+  }
+  buttons.forEach((b, i) => b.disabled = wasOff[i]);
+}
+
+function mark(element, item) {
+  const correct = item.says === item.truth;
+  element.textContent = correct ? "✓ Correct" : "✕ Wrong";
+  element.className = correct ? "good" : "bad";
+}
+
+function showOne(kind) {
+  return run([$("generate"), $("real")], async () => {
+    const item = await get("/one?kind=" + kind);
+    $("picture").src = item.picture;
+    $("score").textContent = short(item.score);
+    $("dot").style.left = item.score * 100 + "%";
+    $("says").textContent = word(item.says);
+    $("truth").textContent = item.truth === "real" ? "Real (a photo it never saw before)" : "Fake (made by the generator)";
+    mark($("result"), item);
+  });
+}
+
+function total(items, label) {
+  const box = document.createElement("div"), number = document.createElement("b");
+  number.textContent = items.filter(i => i.says === i.truth).length + " of " + items.length;
+  box.append(number, label);
+  return box;
+}
+
+function showTest() {
+  return run([$("test")], async () => {
+    const items = await get("/test");
+    const real = items.filter(i => i.truth === "real"), fake = items.filter(i => i.truth === "fake");
+    $("totals").replaceChildren(total(items, "correct in total"));
+    if (real.length) $("totals").append(total(real, "real photos correct"), total(fake, "generated faces correct"));
+    $("grid").replaceChildren(...items.map(item => {
+      const card = document.createElement("div"), image = new Image(), text = document.createElement("div");
+      const result = document.createElement("strong"), says = document.createElement("span"), truth = document.createElement("span");
+      card.className = "card";
+      image.src = item.picture;
+      image.alt = item.truth === "real" ? "Real photo" : "Generated face";
+      mark(result, item);
+      says.textContent = `Says ${item.says} (${short(item.score)})`;
+      truth.textContent = item.truth === "real" ? "Truth: real" : "Truth: fake";
+      truth.className = "soft";
+      text.append(result, says, document.createElement("br"), truth);
+      card.append(image, text);
+      return card;
+    }));
+  });
+}
+
+function showBigTest(big) {
+  const rows = [["generated", "faces made by the generator", "Fake"], ["new", "real photos it never saw", "Real"],
+                ["training", "real photos from its training", "Real"]].filter(([kind]) => big[kind]);
+  $("bigRows").replaceChildren(...rows.map(([kind, name, answer]) => {
+    const row = document.createElement("tr");
+    for (const text of [big[kind].count.toLocaleString("en") + " " + name, answer, Math.round(big[kind].correct) + "%"]) {
+      row.append(Object.assign(document.createElement("td"), { textContent: text }));
+    }
+    return row;
+  }));
+  const together = Math.round((big.generated.correct + big.new.correct) / 2);
+  $("bigText").textContent = `On generated faces and new photos together it is correct ${together}% of the time. ` +
+    "Guessing gives 50%. It says “fake” too often, because it does not know new real photos well.";
+  $("big").hidden = false;
+}
+
+$("generate").onclick = () => showOne("generated");
+$("real").onclick = () => showOne("real");
+$("test").onclick = showTest;
+
+run([], async () => {
+  const about = await get("/about");
+  $("cut").style.left = about.cut_off * 100 + "%";
+  $("cutText").textContent = about.cut_off.toFixed(2) + " or more: real";
+  if (!about.has_photos) {
+    $("real").disabled = true;
+    $("noPhotos").hidden = false;
+    $("testText").textContent = "20 generated faces. The right answer is always “fake”.";
+  }
+  if (about.big_test) showBigTest(about.big_test);
+  $("generate").click();
+  $("test").click();
+});
+</script>
+</body>
+</html>

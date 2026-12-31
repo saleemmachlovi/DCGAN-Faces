@@ -162,6 +162,7 @@ def train(epochs=NUM_EPOCHS, resume=False, out=HERE / "results", max_batches=Non
                 checkpoint_file,
             )
             torch.save(gen.state_dict(), out / "generator.pt")
+            torch.save(disc.state_dict(), out / "discriminator.pt")
             with open(out / "losses.csv", "w", newline="") as f:
                 writer = csv.writer(f)
                 writer.writerow(["epoch", "loss_disc", "loss_gen", "d_real", "d_fake"])

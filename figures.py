@@ -8,6 +8,7 @@ Step 4: make the figures for the report, after training.
     progress.png        the same 8 faces at different points in training
     real_vs_fake.png    real faces next to generated ones
     closest_real.png    did the model copy? generated faces next to the nearest real photo
+    discriminator_test.png   the scores from discriminate.py: can it tell real from fake?
 """
 
 import csv
@@ -19,6 +20,7 @@ from PIL import Image
 from torchvision.transforms.functional import to_tensor
 from torchvision.utils import make_grid
 
+from discriminate import CUT_OFF, SCORES_FILE, percent_correct, read_scores
 from generate import load_generator, new_faces
 from train import load_faces
 
@@ -141,17 +143,47 @@ def closest(fake, real, path):
     print(f"Saved {path.name}")
 
 
+def score_chart(scores, path):
+    """How many pictures got each score. Dark bars are on the correct side of the line."""
+    rows = [("generated", "Generated faces", ORANGE), ("new", "Real photos it never saw", BLUE),
+            ("training", "Real photos from its training", BLUE)]
+    correct = percent_correct(scores)
+    fig, axes = plt.subplots(len(rows), 1, figsize=(8, 5.6), sharex=True, sharey=True)
+    for ax, (kind, name, color) in zip(axes, rows):
+        _, edges, bars = ax.hist(scores[kind], bins=20, range=(0, 1), color=color, rwidth=0.92)
+        for left, bar in zip(edges, bars):
+            said_real = left >= CUT_OFF - 0.001
+            bar.set_alpha(1 if said_real == (kind != "generated") else 0.35)
+        ax.axvline(CUT_OFF, color=INK, lw=1.5)
+        ax.set_title(f"{name}: {correct[kind]:.0f}% correct", fontsize=11, pad=6)
+        ax.set_yticks([])
+        ax.tick_params(colors=SOFT_INK, length=0)
+        for side in ("top", "right", "left"):
+            ax.spines[side].set_visible(False)
+        ax.spines["bottom"].set_color(AXIS)
+    axes[0].annotate("says fake  ", (CUT_OFF, 0.9), xycoords=("data", "axes fraction"), ha="right", color=SOFT_INK, fontsize=9)
+    axes[0].annotate("  says real", (CUT_OFF, 0.9), xycoords=("data", "axes fraction"), ha="left", color=SOFT_INK, fontsize=9)
+    axes[-1].set_xlabel("Discriminator score (0 = fake, 1 = real). Dark bars are correct answers.", color=SOFT_INK)
+    axes[-1].set_xlim(0, 1)
+    fig.subplots_adjust(hspace=0.45)
+    fig.savefig(path)
+    plt.close(fig)
+    print(f"Saved {path.name}")
+
+
 def main(folder=RESULTS):
     h = read_history(folder)
     line_chart(h["epoch"], {"Discriminator": h["loss_disc"], "Generator": h["loss_gen"]},
                "Loss of both networks", "Loss (BCE)", folder / "losses.png")
     line_chart(h["epoch"], {"Real photos": h["d_real"], "Generated faces": h["d_fake"]},
                "Discriminator score per epoch", "Average score (1 = real)",
-               folder / "discriminator.png", ylim=(0, 1), reference=(0.5, "0.5 = cannot tell"))
+               folder / "discriminator.png", ylim=(0, 1), reference=(CUT_OFF, f"{CUT_OFF} = cannot tell"))
     progress(folder / "progress.png", folder)
     gen, real = load_generator(folder), load_faces()
     side_by_side(real[:36], new_faces(gen, 36, seed=1), folder / "real_vs_fake.png")
     closest(new_faces(gen, 10, seed=2), real, folder / "closest_real.png")
+    if SCORES_FILE.exists():
+        score_chart(read_scores(), folder / "discriminator_test.png")
 
 
 if __name__ == "__main__":
