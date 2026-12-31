@@ -1,0 +1,14 @@
+# Everything needed to run the project. Install with: pip install -r requirements.txt
+# Python 3.12 is recommended; these are the versions the project was made with.
+torch==2.2.2; python_version < "3.13"
+torchvision==0.17.2; python_version < "3.13"
+numpy<2; python_version < "3.13"
+# Newer Python versions need newer packages.
+torch>=2.6; python_version >= "3.13"
+torchvision>=0.21; python_version >= "3.13"
+numpy>=2; python_version >= "3.13"
+matplotlib
+pillow
+ipykernel
+# Only prepare_data.py needs this one, and the 5,000 faces are already prepared:
+# pyarrow

@@ -1,0 +1,13 @@
+# Python
+.venv/
+.venv-win/
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
+
+# CelebA photos: the dataset's rules do not allow sharing them (see README)
+data/
+
+# Large or temporary training files
+results/checkpoint.pt
+results/demo/

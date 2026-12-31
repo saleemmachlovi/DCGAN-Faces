@@ -1,0 +1,2 @@
+# Windows needs these files exactly as they are
+*.bat -text
